@@ -4,11 +4,13 @@ import bz2
 import html
 import logging
 import re
+import sys
 import xml.etree.ElementTree as ET
 from collections import Counter
 from typing import Iterator
 from urllib.parse import quote
 
+import index
 from contracts import Document
 
 log = logging.getLogger(__name__)
@@ -75,15 +77,23 @@ def strip_markup(text: str) -> str:
     return re.sub(r" ?\n(?: ?\n)+ ?", "\n\n", text).strip()
 
 
-def _pages(path: str) -> Iterator[ET.Element]:
+def _pages(path: str) -> Iterator[tuple[str, ET.Element]]:
+    """(article URL prefix, page). The prefix is the dump's own wiki, e.g. simple or en."""
+    site = "https://en.wikipedia.org/wiki/"
     opener = bz2.open if str(path).endswith(".bz2") else open
     with opener(path, "rb") as stream:
         events = ET.iterparse(stream, events=("start", "end"))
         _, root = next(events)
         for event, element in events:
             # "{namespace}page": the namespace changes with the export version.
-            if event == "end" and element.tag.rsplit("}", 1)[-1] == "page":
-                yield element
+            if event != "end":
+                continue
+            tag = element.tag.rsplit("}", 1)[-1]
+            if tag == "base":  # becomes a link on the page, so only Wikipedia is accepted
+                found = re.match(r"https://[a-z-]+\.wikipedia\.org/wiki/", element.text or "")
+                site = found[0] if found else site
+            elif tag == "page":
+                yield site, element
                 root.clear()
 
 
@@ -99,7 +109,7 @@ def read_documents(
     """
     counts = Counter() if counts is None else counts
     doc_id = 0
-    for page in _pages(path):
+    for site, page in _pages(path):
         if limit is not None and doc_id >= limit:
             break
         if page.findtext("{*}ns", "0") != "0":
@@ -117,8 +127,16 @@ def read_documents(
         if not body or len(body) < min_chars:
             counts["skipped_short"] += 1
             continue
-        url = "https://en.wikipedia.org/wiki/" + quote(title.replace(" ", "_"))
+        url = site + quote(title.replace(" ", "_"))
         yield Document(doc_id, page.findtext("{*}id", ""), title, body, url)
         doc_id += 1
         counts["kept"] += 1
     log.info("Wikipedia pages: %s", dict(counts))
+
+
+if __name__ == "__main__":
+    logging.basicConfig(level=logging.INFO, format="%(message)s")
+    dump, out_dir = sys.argv[1:]
+    stats = index.build(read_documents(dump), out_dir, corpus={
+        "name": "wikipedia", "source": dump.rsplit("/", 1)[-1], "licence": "CC BY-SA 4.0"})["stats"]
+    log.info("Index written to %s: %s", out_dir, stats)

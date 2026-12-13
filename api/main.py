@@ -9,7 +9,6 @@ import time
 import unicodedata
 from collections import deque
 from datetime import datetime, timezone
-from importlib.util import find_spec
 from pathlib import Path
 from typing import Literal
 
@@ -21,8 +20,10 @@ from fastapi.staticfiles import StaticFiles
 from analysis.analyser import analyse
 from api.limits import RateLimiter
 from api.sample import DOCUMENTS
+from index import open_index
 from query.engine import MAX_CHARS, Engine
 from query.memory_index import MemoryIndex
+from query.snippets import snippet
 
 ROOT = Path(__file__).resolve().parent.parent
 WEB = ROOT / "web"
@@ -55,19 +56,26 @@ def highlight(text: str, q: str) -> str:
 
 
 def sample_engine() -> Engine:
-    snippet = None
-    if find_spec("query.snippets"):  # snippets are empty until that module is merged
-        from query.snippets import snippet
     return Engine(MemoryIndex(DOCUMENTS), snippet=snippet)
+
+
+def default_engine() -> Engine:
+    """Search the index directory in GLOSS_INDEX, or the four sample articles without it."""
+    path = os.environ.get("GLOSS_INDEX")
+    if not path:
+        return sample_engine()
+    # A title match counts as much as a body match; chosen by eye, not measured.
+    return Engine(open_index(path), title_weight=1.0, snippet=snippet)
 
 
 def create_app(engine=None, limiter: RateLimiter | None = None,
                timeout: float = 2.0) -> FastAPI:
-    engine = engine or sample_engine()
+    engine = engine or default_engine()
     # Raise GLOSS_RATE_LIMIT to run eval/latency.py against a local server.
     limiter = limiter or RateLimiter(limit=int(os.environ.get("GLOSS_RATE_LIMIT", 30)))
     latencies: deque[float] = deque(maxlen=1000)
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+    manifest = getattr(engine.reader, "manifest", None)  # only an on-disk index has one
 
     def limit(request: Request) -> None:
         # Behind a proxy, run uvicorn with --proxy-headers --forwarded-allow-ips=<proxy>.
@@ -137,7 +145,9 @@ def create_app(engine=None, limiter: RateLimiter | None = None,
 
     @app.get("/api/health")
     def health():
-        return {"status": "ok", "index_version": "sample", "doc_count": engine.reader.num_docs}
+        return {"status": "ok",
+                "index_version": manifest["corpus"]["sha256"][:12] if manifest else "sample",
+                "doc_count": engine.reader.num_docs}
 
     @app.get("/api/stats")
     def stats():
@@ -145,7 +155,8 @@ def create_app(engine=None, limiter: RateLimiter | None = None,
             if len(latencies) > 1 else None
         only = latencies[0] if latencies else None
         return {
-            "index_bytes": None, "searches": len(latencies),
+            "index_bytes": sum(f["bytes"] for f in manifest["files"].values()) if manifest else None,
+            "searches": len(latencies),
             "median_ms": statistics.median(latencies) if latencies else None,
             "p95_ms": cuts[-1] if cuts else only,
         }

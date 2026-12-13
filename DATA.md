@@ -35,3 +35,16 @@ Baseline: Java 21 (Temurin), prebuilt index `beir-v1.0.0-scifact.flat` (title an
 Lucene English analyser (Porter stemmer, Lucene stop set), k1=0.9, b=0.4, top 100.
 Ours: k1=0.9, b=0.4, title weight 0, body = title + " " + text, Lucene stop set, Porter.
 Both scored with `ir_measures` (trec_eval).
+
+## Simple English Wikipedia (demo corpus)
+
+| Source | Dump date | Downloaded | Licence |
+|---|---|---|---|
+| `https://dumps.wikimedia.org/simplewiki/20261201/simplewiki-20261201-pages-articles.xml.bz2` | 2026-12-01 | 2026-12-13, sha1 checked | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
+
+Attribution: each result links to its article, and the pages credit Wikipedia. Not committed.
+
+```sh
+python -m ingest.wiki data/simplewiki/simplewiki-20261201-pages-articles.xml.bz2 indexes/simplewiki
+GLOSS_INDEX=indexes/simplewiki uvicorn api.main:app --no-access-log
+```

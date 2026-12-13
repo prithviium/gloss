@@ -2,7 +2,7 @@
 name = "gloss"
 version = "0.1.0"
 requires-python = ">=3.11"
-dependencies = ["fastapi", "uvicorn"]
+dependencies = ["fastapi", "uvicorn", "zstandard"]
 
 [project.optional-dependencies]
 dev = ["pytest", "httpx"]
@@ -13,5 +13,5 @@ pythonpath = ["."]
 testpaths = ["tests"]
 
 [tool.setuptools]
-packages = ["analysis", "api", "eval", "ingest", "query"]
+packages = ["analysis", "api", "eval", "index", "ingest", "query"]
 py-modules = ["contracts"]

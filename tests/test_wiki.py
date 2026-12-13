@@ -69,6 +69,16 @@ def test_reads_articles_and_counts_skips(tmp_path, name):
     }
 
 
+def test_links_point_to_the_dumps_own_wiki(tmp_path):
+    xml = dump(page(1, "Moon", "The Moon goes round the Earth. " * 20))
+    for base, expected in (("https://simple.wikipedia.org/wiki/Main_Page", "simple"),
+                           ("javascript:alert(1)", "en")):
+        path = tmp_path / f"{expected}.xml"
+        path.write_text(xml.replace("<page>", f"<siteinfo><base>{base}</base></siteinfo><page>", 1))
+        url = next(read_documents(path)).url
+        assert url == f"https://{expected}.wikipedia.org/wiki/Moon"
+
+
 def test_limit(tmp_path):
     path = tmp_path / "dump.xml"
     path.write_text(PAGES)

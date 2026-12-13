@@ -6,7 +6,9 @@ import pytest
 from fastapi.testclient import TestClient
 
 from api.limits import RateLimiter
+import index
 from api.main import create_app, highlight, sample_engine
+from api.sample import DOCUMENTS
 
 
 @pytest.fixture
@@ -117,3 +119,13 @@ def test_slow_requests_time_out():
         response = client.get(path)
         assert response.status_code == 503 and response.json()["error"] == "timeout"
     assert client.get("/api/stats").json()["searches"] == 1
+
+
+def test_serves_an_on_disk_index(tmp_path, monkeypatch):
+    index.build(DOCUMENTS, tmp_path / "idx")
+    monkeypatch.setenv("GLOSS_INDEX", str(tmp_path / "idx"))
+    client = TestClient(create_app())
+    health = client.get("/api/health").json()
+    assert health["doc_count"] == 4 and health["index_version"] != "sample"
+    assert client.get("/api/search?q=monsoon").json()["results"][0]["title"] == "Monsoon"
+    assert client.get("/api/stats").json()["index_bytes"] > 0

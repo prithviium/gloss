@@ -1,0 +1,23 @@
+{
+  "machine": "macOS-27.2.1-arm64-arm-64bit",
+  "processor": "arm64",
+  "python": "3.12.14",
+  "date": "2026-12-13",
+  "query_file": "queries-wiki-v1.txt",
+  "query_file_sha256": "fc03bb0dc80282a4c970ad22872b14c4724f29ae6b1f97cc860be9de0ed9cf7b",
+  "open_index_ms": 24.838000012096018,
+  "health": {
+    "status": "ok",
+    "index_version": "abb37bedc432",
+    "doc_count": 216187
+  },
+  "queries": 100,
+  "client": {
+    "median_ms": 19.330499999341555,
+    "p95_ms": 88.74365864758147
+  },
+  "server": {
+    "median_ms": 18.14577099867165,
+    "p95_ms": 87.23658538656309
+  }
+}
