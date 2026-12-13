@@ -1,0 +1,123 @@
+"""Stream a Wikipedia pages-articles XML dump (.xml or .xml.bz2) as Documents."""
+
+import bz2
+import html
+import logging
+import re
+import xml.etree.ElementTree as ET
+from collections import Counter
+from typing import Iterator
+from urllib.parse import quote
+
+from contracts import Document
+
+log = logging.getLogger(__name__)
+
+# The template name must end right here, so {{disambiguation needed}} does not match.
+_DISAMBIGUATION = re.compile(
+    r"\{\{\s*(?:[^{}|\n]*\bdisambiguation|disambig|dab|hndis|geodis)\s*[|}]", re.I
+)
+
+# shortcut: regex markup stripping drops every template, so inline values such as
+# {{convert}} and {{lang}} vanish; use mwparserfromhell if document pages read badly.
+_DROP = [
+    re.compile(pattern, re.S | re.I)
+    for pattern in (
+        r"<!--.*?-->",
+        r"<ref\b[^<>]*/>",
+        r"<(ref|gallery|math|timeline|syntaxhighlight|score)\b[^<>]*>.*?</\1\s*>",
+    )
+]
+# Innermost first; repeated until nothing changes, which handles nesting.
+_TEMPLATE = re.compile(r"\{\{(?:[^{}]|\{(?!\{)|\}(?!\}))*\}\}")
+_TABLE = re.compile(r"^[ \t:]*\{\|(?:(?!\{\|).)*?^[ \t]*\|\}", re.S | re.M)
+_LINK = re.compile(r"\[\[([^\[\]]*)\]\]")
+_EXTERNAL = re.compile(r"\[(?:https?:)?//[^\s\]]*[ \t]*([^\]\n]*)\]")
+_REPLACE = [
+    (re.compile(pattern, re.M), replacement)
+    for pattern, replacement in (
+        (r"</?[a-zA-Z][^<>]*>", " "),
+        (r"'{2,}", ""),
+        (r"__[A-Z]+__", ""),
+        (r"^=+[ \t]*(.*?)[ \t]*=+[ \t]*$", r"\1"),
+        (r"^[*#:;]+[ \t]*", ""),
+        (r"^-{4,}", ""),
+    )
+]
+
+
+def _repeat(pattern: re.Pattern, replacement, text: str) -> str:
+    found = 1
+    while found:
+        text, found = pattern.subn(replacement, text)
+    return text
+
+
+def _link_text(match: re.Match) -> str:
+    target, _, label = match[1].partition("|")
+    if target.strip().lower().startswith(("file:", "image:", "category:")):
+        return ""
+    return label.rsplit("|", 1)[-1] if label else target
+
+
+def strip_markup(text: str) -> str:
+    for pattern in _DROP:
+        text = pattern.sub("", text)
+    text = _repeat(_TEMPLATE, "", text)
+    text = _repeat(_TABLE, "", text)
+    text = _repeat(_LINK, _link_text, text)
+    text = _EXTERNAL.sub(r"\1", text)
+    for pattern, replacement in _REPLACE:
+        text = pattern.sub(replacement, text)
+    text = html.unescape(text)
+    text = re.sub(r"[^\S\n]+", " ", text)
+    return re.sub(r" ?\n(?: ?\n)+ ?", "\n\n", text).strip()
+
+
+def _pages(path: str) -> Iterator[ET.Element]:
+    opener = bz2.open if str(path).endswith(".bz2") else open
+    with opener(path, "rb") as stream:
+        events = ET.iterparse(stream, events=("start", "end"))
+        _, root = next(events)
+        for event, element in events:
+            # "{namespace}page": the namespace changes with the export version.
+            if event == "end" and element.tag.rsplit("}", 1)[-1] == "page":
+                yield element
+                root.clear()
+
+
+def read_documents(
+    path: str,
+    limit: int | None = None,
+    min_chars: int = 200,
+    counts: Counter | None = None,
+) -> Iterator[Document]:
+    """Yield up to `limit` articles with dense doc_ids, in dump order.
+
+    Pass a Counter as `counts` to read how many pages were kept and skipped.
+    """
+    counts = Counter() if counts is None else counts
+    doc_id = 0
+    for page in _pages(path):
+        if limit is not None and doc_id >= limit:
+            break
+        if page.findtext("{*}ns", "0") != "0":
+            counts["skipped_namespace"] += 1
+            continue
+        title = page.findtext("{*}title", "")
+        raw = page.findtext("{*}revision/{*}text") or ""
+        if page.find("{*}redirect") is not None or raw.lstrip().upper().startswith("#REDIRECT"):
+            counts["skipped_redirect"] += 1
+            continue
+        if title.endswith("(disambiguation)") or _DISAMBIGUATION.search(raw):
+            counts["skipped_disambiguation"] += 1
+            continue
+        body = strip_markup(raw)
+        if not body or len(body) < min_chars:
+            counts["skipped_short"] += 1
+            continue
+        url = "https://en.wikipedia.org/wiki/" + quote(title.replace(" ", "_"))
+        yield Document(doc_id, page.findtext("{*}id", ""), title, body, url)
+        doc_id += 1
+        counts["kept"] += 1
+    log.info("Wikipedia pages: %s", dict(counts))
