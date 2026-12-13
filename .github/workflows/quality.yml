@@ -1,0 +1,19 @@
+name: quality
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  scifact:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install ir_measures
+      # floor = measured Pyserini baseline (0.6789, DATA.md) - 0.01
+      - run: python -m eval.run_beir --min-ndcg 0.6689
