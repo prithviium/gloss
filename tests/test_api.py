@@ -1,11 +1,12 @@
 import logging
+import time
 from importlib.util import find_spec
 
 import pytest
 from fastapi.testclient import TestClient
 
 from api.limits import RateLimiter
-from api.main import create_app, highlight
+from api.main import create_app, highlight, sample_engine
 
 
 @pytest.fixture
@@ -98,3 +99,21 @@ def test_pages(client, path):
     response = client.get(path)
     assert response.status_code == 200
     assert "default-src 'self'" in response.headers["content-security-policy"]
+
+
+def test_slow_requests_time_out():
+    engine = sample_engine()
+    search, doc = engine.search, engine.reader.doc
+
+    def slow(work):
+        def run(*args, **kwargs):
+            time.sleep(0.2)
+            return work(*args, **kwargs)
+        return run
+
+    engine.search, engine.reader.doc = slow(search), slow(doc)
+    client = TestClient(create_app(engine, timeout=0.05))
+    for path in ("/api/search?q=hole", "/api/doc/0"):
+        response = client.get(path)
+        assert response.status_code == 503 and response.json()["error"] == "timeout"
+    assert client.get("/api/stats").json()["searches"] == 1
