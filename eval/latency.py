@@ -27,7 +27,7 @@ assert summarise(range(101)) == {"median_ms": 50, "p95_ms": 95}
 def measure(search: Callable[[str], dict], queries: Sequence[str], warmup: int = 1) -> dict:
     """Run every query `warmup` times untimed, then once timed.
 
-    `search` returns the search response; its timings_ms.total is the server's own time.
+    `search` returns the response; timings_ms.total, if present, is the engine's own time.
     """
     for _ in range(warmup):
         for query in queries:
@@ -37,8 +37,12 @@ def measure(search: Callable[[str], dict], queries: Sequence[str], warmup: int =
         start = time.perf_counter()
         response = search(query)
         client.append((time.perf_counter() - start) * 1000)
-        server.append(response["timings_ms"]["total"])
-    return {"queries": len(queries), "client": summarise(client), "server": summarise(server)}
+        if "timings_ms" in response:
+            server.append(response["timings_ms"]["total"])
+    result = {"queries": len(queries), "client": summarise(client)}
+    if server:
+        result["server"] = summarise(server)
+    return result
 
 
 def _get(url: str) -> dict:

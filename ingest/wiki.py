@@ -65,8 +65,9 @@ def strip_markup(text: str) -> str:
         text = pattern.sub("", text)
     text = _repeat(_TEMPLATE, "", text)
     text = _repeat(_TABLE, "", text)
-    text = _repeat(_LINK, _link_text, text)
+    # External links first: their brackets would hide an enclosing [[File:...]] from _LINK.
     text = _EXTERNAL.sub(r"\1", text)
+    text = _repeat(_LINK, _link_text, text)
     for pattern, replacement in _REPLACE:
         text = pattern.sub(replacement, text)
     text = html.unescape(text)
