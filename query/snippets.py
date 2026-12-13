@@ -9,16 +9,16 @@ from contracts import Token
 WINDOW = 30  # words, stop words included
 
 
-def make_snippet(
-    text: str,
+def snippet(
+    body: str,
     terms: Collection[str],
     analyse: Callable[[str], list[Token]] | None = None,
 ) -> str:
-    """HTML-escaped snippet of `text` with <mark> around words whose term is in `terms`."""
+    """HTML-escaped snippet of `body` with <mark> around words whose term is in `terms`."""
     if analyse is None:
         from analysis.analyser import analyse
     # Token offsets refer to the NFKC form.
-    text = unicodedata.normalize("NFKC", text)
+    text = unicodedata.normalize("NFKC", body)
     # shortcut: re-analyses the whole document for every result; store token offsets or
     # cap the length if long articles push snippet time past the latency budget.
     tokens = analyse(text)
