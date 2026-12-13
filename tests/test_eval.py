@@ -1,3 +1,4 @@
+import json
 import math
 
 import pytest
@@ -48,3 +49,7 @@ def test_summary_includes_latency_only_when_measured(tmp_path):
     assert summary["latency"] == [
         {"engine": "This engine (server time, 1,200 documents)", "median_ms": 2, "p95_ms": 3}
     ]
+    compared = [{"engine": "This engine", "median_ms": 1, "p95_ms": 2},
+                {"engine": "Lucene", "median_ms": 3, "p95_ms": 4}]
+    (tmp_path / "latency_compare.json").write_text(json.dumps(compared))
+    assert summarise(qrels, tmp_path, latency)["latency"] == compared
