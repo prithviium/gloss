@@ -1,5 +1,6 @@
 """HTTP API and web pages. Run: uvicorn api.main:app --no-access-log"""
 
+import asyncio
 import html
 import logging
 import os
@@ -60,7 +61,8 @@ def sample_engine() -> Engine:
     return Engine(MemoryIndex(DOCUMENTS), snippet=snippet)
 
 
-def create_app(engine=None, limiter: RateLimiter | None = None) -> FastAPI:
+def create_app(engine=None, limiter: RateLimiter | None = None,
+               timeout: float = 2.0) -> FastAPI:
     engine = engine or sample_engine()
     # Raise GLOSS_RATE_LIMIT to run eval/latency.py against a local server.
     limiter = limiter or RateLimiter(limit=int(os.environ.get("GLOSS_RATE_LIMIT", 30)))
@@ -72,6 +74,14 @@ def create_app(engine=None, limiter: RateLimiter | None = None) -> FastAPI:
         if not limiter.allow(request.client.host if request.client else "unknown"):
             raise ApiError(429, "rate_limited", "Too many searches from this connection. "
                            "Wait a minute, then search again.")
+
+    async def timed(work, *args, **kwargs):
+        # shortcut: a thread can't be killed, so timed-out work still runs to the end; move
+        # the engine to worker processes if slow queries ever pile up.
+        try:
+            return await asyncio.wait_for(asyncio.to_thread(work, *args, **kwargs), timeout)
+        except TimeoutError:
+            raise ApiError(503, "timeout", "Search took too long. Try again in a moment.")
 
     @app.exception_handler(ApiError)
     def api_error(request: Request, exc: ApiError):
@@ -96,29 +106,34 @@ def create_app(engine=None, limiter: RateLimiter | None = None) -> FastAPI:
         return response
 
     @app.get("/api/search", dependencies=[Depends(limit)])
-    def search(request: Request, q: str = "", k: int = Query(10, ge=1, le=100),
+    async def search(request: Request, q: str = "", k: int = Query(10, ge=1, le=100),
                mode: Literal["or", "and"] = "or", page: int = Query(1, ge=1, le=10)):
         if not q.strip():
             raise ApiError(400, "empty", "Type a word or phrase to search.")
         start = time.perf_counter()
         try:
-            response = engine.search(q, k=k, mode=mode, page=page)
+            response = await timed(engine.search, q, k=k, mode=mode, page=page)
         except ValueError as error:  # the other parameters are validated above: length limits
             raise ApiError(400, "too_long", f"{error} Shorten it and search again.")
-        latencies.append((time.perf_counter() - start) * 1000)
+        finally:  # slow and failed searches count towards the latency figures too
+            latencies.append((time.perf_counter() - start) * 1000)
         request.state.results = len(response["results"])
         return response
 
     @app.get("/api/doc/{doc_id}", dependencies=[Depends(limit)])
-    def document(doc_id: int, q: str = ""):
+    async def document(doc_id: int, q: str = ""):
         if len(q) > MAX_CHARS:
             raise ApiError(400, "too_long", f"Queries are limited to {MAX_CHARS} characters. "
                            "Shorten it and search again.")
         if not 0 <= doc_id < engine.reader.num_docs:
             raise ApiError(404, "not_found", "There is no article with that number.")
-        doc = engine.reader.doc(doc_id)
-        return {"doc_id": doc.doc_id, "title": doc.title, "url": doc.url, "body": doc.body,
-                "body_html": highlight(doc.body, q)}
+
+        def load() -> dict:
+            doc = engine.reader.doc(doc_id)
+            return {"doc_id": doc.doc_id, "title": doc.title, "url": doc.url, "body": doc.body,
+                    "body_html": highlight(doc.body, q)}
+
+        return await timed(load)
 
     @app.get("/api/health")
     def health():

@@ -113,7 +113,8 @@ function showError(error) {
 function showResults(q, data) {
   showTrace(q, data);
   const words = data.terms.map((t) => t.word);
-  const allIgnored = data.terms.length > 0 && data.terms.every((t) => t.ignored);
+  // Stop words count inside a quoted phrase (TASKS.md spec fix 4).
+  const allIgnored = data.terms.length > 0 && data.terms.every((t) => t.ignored) && !data.phrases.length;
   const list = data.results.map((r) => {
     const href = `/doc/${r.doc_id}?` + new URLSearchParams(
       { q, mode: data.mode, page: data.page });
