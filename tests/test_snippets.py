@@ -13,7 +13,7 @@ def fake_analyse(text):
 
 
 def cut(text, *terms):
-    return snippet(text, set(terms), fake_analyse)
+    return snippet(text, set(terms), analyse=fake_analyse)
 
 
 def test_short_text_is_returned_whole_and_escaped():
@@ -56,3 +56,34 @@ def test_uses_the_real_analyser_by_default():
     assert snippet("Newton's laws are running.", {"newton", "law", "run"}) == (
         "<mark>Newton</mark>&#x27;s <mark>laws</mark> are <mark>running</mark>."
     )
+
+
+def test_window_prefers_the_exact_phrase_over_scattered_terms():
+    body = "hole black " + "x " * 100 + "the Black-Hole era " + "y " * 100
+    result = snippet(body, {"black", "hole", "era"}, ["black hole"])
+    assert "<mark>Black-Hole era</mark>" in result
+    assert "hole</mark> <mark>black" not in result and result.startswith("…")
+
+
+def test_phrase_is_marked_whole_with_its_stop_words_and_escaped():
+    assert snippet("The theory <of> relativity.", {"theori", "rel"}, ["theory of relativity"]) == (
+        "The <mark>theory &lt;of&gt; relativity</mark>."
+    )
+
+
+def test_stop_word_only_phrase_is_found_and_marked():
+    body = "x " * 100 + "To be, or not to be: that."
+    assert snippet(body, set(), ["to be or not to be"]).endswith(
+        "<mark>To be, or not to be</mark>: that."
+    )
+
+
+def test_phrase_words_are_exact_not_stemmed():
+    assert snippet("black holes", set(), ["black hole"]) == "black holes"
+    assert snippet("Newton’s laws", set(), ["newton's laws"]) == "<mark>Newton’s laws</mark>"
+
+
+def test_phrase_longer_than_the_window_is_cut_at_the_window():
+    words = " ".join(f"w{i}" for i in range(40))
+    result = snippet("x " * 50 + words + " y" * 50, set(), [words])
+    assert result.startswith("…<mark>w0 ") and result.endswith("w29</mark>…")
