@@ -1,6 +1,7 @@
 """Document-at-a-time BM25 over any IndexReader."""
 
 import heapq
+import re
 import unicodedata
 from collections import Counter
 from itertools import groupby
@@ -8,7 +9,7 @@ from operator import itemgetter
 from time import perf_counter
 from typing import Callable
 
-from analysis.analyser import analyse
+from analysis.analyser import analyse, words
 from contracts import IndexReader
 from query.bm25 import idf, tf_weight
 from query.parser import parse
@@ -16,6 +17,38 @@ from query.parser import parse
 MAX_CHARS = 512
 MAX_TERMS = 50
 MAX_K = 100
+
+
+def _normalised(text: str) -> str:
+    """NFKC and lowercase. Both sides of a phrase test go through this before words()."""
+    # One sigma, and no combining dot: lowercasing "Σ" or "İ" must not depend on context.
+    return unicodedata.normalize("NFKC", text).lower().replace("ς", "σ").replace("\u0307", "")
+
+
+def _exact(phrase: str) -> Callable[[str], bool] | None:
+    """A test on _normalised() text for exactly the phrase's words; None if it has none."""
+    found = words(_normalised(phrase))
+    if not found:
+        return None
+    # Loose: ignores where words begin and end, so it can only let too much through.
+    loose = re.compile(r"[\W_]+".join(re.escape(w).replace("'", "['’]") for w in found))
+    spaced = f" {' '.join(found)} "
+
+    def contains(text: str) -> bool:
+        hit = loose.search(text)
+        while hit:
+            # No word crosses white space, so this slice splits into words as the whole text does.
+            start, end = hit.span()
+            while start and not text[start - 1].isspace():
+                start -= 1
+            while end < len(text) and not text[end].isspace():
+                end += 1
+            if spaced in f" {' '.join(words(text[start:end]))} ":
+                return True
+            hit = loose.search(text, hit.start() + 1)
+        return False
+
+    return contains
 
 
 class Engine:
@@ -56,15 +89,20 @@ class Engine:
                 "word": word, "term": t.term, "ignored": t.stop,
                 "df": 0 if t.stop else self.reader.df(t.term, "body")})
         streams = self._streams(counts)
-        # Each phrase as [(term, offset)]; removed stop words leave gaps in the offsets.
+        # Each phrase as (_exact(), [(term, offset)]); removed stop words leave offset gaps.
         phrases = []
         for phrase in parsed.phrases:
             found = [t for t in analyse(phrase) if not t.stop]
-            phrases.append([(t.term, t.position - found[0].position) for t in found])
+            offsets = [(t.term, t.position - found[0].position) for t in found]
+            phrases.append((_exact(phrase), offsets))
         checked = [0] * len(phrases)
         looked_up = perf_counter()
 
         required = len(counts) if parsed.mode == "and" else 0
+        # Stop words are not indexed: if only they can narrow the candidates, read every document.
+        stop_only = [exact for exact, offsets in phrases if exact and not offsets]
+        if stop_only and not required and not any(offsets for _, offsets in phrases):
+            streams.append(self._containing(stop_only[0]))
         hits, total = self._top(streams, page * k, required, phrases, checked)
         scored = perf_counter()
 
@@ -102,6 +140,15 @@ class Engine:
             score = boost * tf_weight(tf, length, avg, self.k1, self.b)
             yield doc_id, field, term, score, positions
 
+    def _containing(self, exact: Callable[[str], bool]):
+        """A zero-score stream of the documents that contain the phrase."""
+        # shortcut: linear in corpus size; index stop words (or word pairs) before the
+        # Wikipedia build if phrases made only of stop words must stay within latency.
+        for doc_id in range(self.reader.num_docs):
+            doc = self.reader.doc(doc_id)
+            if any(exact(_normalised(getattr(doc, f))) for f in self.weights):
+                yield doc_id, None, None, 0.0, ()
+
     def _top(self, streams: list, n: int, required: int, phrases=(), checked=()):
         """Best n (doc_id, score), ties to the lower doc_id, and the number of matches."""
         total = 0
@@ -113,7 +160,7 @@ class Engine:
                 group = list(group)
                 if required and len({hit[2] for hit in group}) < required:
                     continue
-                if phrases and not self._has_phrases(group, phrases, checked):
+                if phrases and not self._has_phrases(doc_id, group, phrases, checked):
                     continue
                 total += 1
                 yield doc_id, sum(hit[3] for hit in group)
@@ -121,17 +168,26 @@ class Engine:
         best = heapq.nsmallest(n, matches(), key=lambda hit: (-hit[1], hit[0]))  # size-n heap
         return best, total
 
-    def _has_phrases(self, group: list, phrases: list, checked: list) -> bool:
-        """Every phrase occurs in some field of this document; counts the position checks."""
+    def _has_phrases(self, doc_id: int, group: list, phrases: list, checked: list) -> bool:
+        """Every phrase occurs, word for word, in some searched field of this document.
+
+        Positions narrow the candidates cheaply; the document text then decides.
+        """
         positions = {(field, term): found for _, field, term, _, found in group}
-        for i, phrase in enumerate(phrases):
-            if not phrase:  # only stop words: nothing to check
+        texts = {}
+        for i, (exact, phrase) in enumerate(phrases):
+            if not exact:  # punctuation only: nothing to check
                 continue
             fields = [f for f in self.weights if all((f, term) in positions for term, _ in phrase)]
             if not fields:
                 return False
             checked[i] += 1
-            if not any(self._in_field(positions, f, phrase) for f in fields):
+            if phrase:  # empty for an all-stop-word phrase, which only the text can check
+                fields = [f for f in fields if self._in_field(positions, f, phrase)]
+            for field in fields:
+                if field not in texts:
+                    texts[field] = _normalised(getattr(self.reader.doc(doc_id), field))
+            if not any(exact(texts[f]) for f in fields):
                 return False
         return True
 
