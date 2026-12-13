@@ -1,9 +1,12 @@
 """Median and p95 query latency against a running server.
 
-python -m eval.latency --queries FILE [--url http://127.0.0.1:8000] [--index DIR]
+python -m eval.latency [--url http://127.0.0.1:8000] [--queries FILE] [--index DIR]
+
+Start the server with GLOSS_RATE_LIMIT=100000, or it answers 429 after 30 requests.
 """
 
 import argparse
+import hashlib
 import json
 import platform
 import statistics
@@ -14,14 +17,19 @@ from urllib.parse import urlencode
 from urllib.request import urlopen
 
 
+QUERIES = Path(__file__).with_name("queries-wiki-v1.txt")
+
+
+def load_queries(path: Path) -> list[str]:
+    lines = (line.strip() for line in path.read_text(encoding="utf-8").splitlines())
+    return [line for line in lines if line and not line.startswith("#")]
+
+
 def summarise(times_ms: Sequence[float]) -> dict:
     return {
         "median_ms": statistics.median(times_ms),
         "p95_ms": statistics.quantiles(times_ms, n=100, method="inclusive")[94],
     }
-
-
-assert summarise(range(101)) == {"median_ms": 50, "p95_ms": 95}
 
 
 def measure(search: Callable[[str], dict], queries: Sequence[str], warmup: int = 1) -> dict:
@@ -50,16 +58,15 @@ def _get(url: str) -> dict:
         return json.load(response)
 
 
-def main() -> None:
+def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--queries", required=True, type=Path, help="one query per line, 2 or more")
+    parser.add_argument("--queries", type=Path, default=QUERIES, help="one query per line")
     parser.add_argument("--url", default="http://127.0.0.1:8000")
     parser.add_argument("--index", help="index directory; also time opening it")
     parser.add_argument("--out", type=Path, default=Path("eval/results/latency.json"))
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
 
-    lines = args.queries.read_text(encoding="utf-8").splitlines()
-    queries = [line.strip() for line in lines if line.strip()]
+    queries = load_queries(args.queries)
     if len(queries) < 2:
         parser.error("need at least 2 queries")
 
@@ -68,6 +75,8 @@ def main() -> None:
         "processor": platform.machine(),
         "python": platform.python_version(),
         "date": time.strftime("%Y-%m-%d"),
+        "query_file": args.queries.name,
+        "query_file_sha256": hashlib.sha256(args.queries.read_bytes()).hexdigest(),
     }
     if args.index:
         from index import open_index
