@@ -27,9 +27,16 @@ const withoutAnd = (q) => q.split(/(["“”])/) // parts at 0, 4, 8… are outs
   .map((part, i) => (i % 4 ? part : part.replace(/(?<!\S)AND(?!\S)/g, ' ').replace(/ {2,}/g, ' ')))
   .join('').trim();
 
+// Moves between views with one short glide where the browser can; instant otherwise.
+function navigate(url) {
+  history.pushState(null, '', url);
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (!document.startViewTransition || still) render();
+  else document.startViewTransition(() => { render(); });
+}
+
 function go(params) {
-  history.pushState(null, '', '/search?' + new URLSearchParams(params));
-  render();
+  navigate('/search?' + new URLSearchParams(params));
 }
 
 function searchFor(q, mode) {
@@ -42,12 +49,23 @@ function searchFor(q, mode) {
   go({ q: mode === 'or' ? withoutAnd(q) : q, mode });
 }
 
+// Design.md §4.2: on the results page the search box sits in the top row.
+function placeForm(inHeader) {
+  if (inHeader === (form.parentElement.className === 'header')) return;
+  const typing = document.activeElement === input;
+  if (inHeader) document.querySelector('.header nav').before(form);
+  else $('home').before(form);
+  if (typing) input.focus();
+}
+
 function show({ home = false, search = false, doc = false }) {
+  document.body.dataset.view = home ? 'home' : search ? 'search' : 'doc';
   $('heading').hidden = !home;
   $('home').hidden = !home;
-  form.hidden = doc;
   $('modes').hidden = !search;
   $('doc').hidden = !doc;
+  $('results-heading').hidden = !search;
+  placeForm(search || doc);
   document.body.classList.toggle('on-results', search);
   if (!search) {
     for (const id of ['trace', 'pages']) $(id).hidden = true;
@@ -59,12 +77,13 @@ function show({ home = false, search = false, doc = false }) {
 function render() {
   const run = ++latest;
   const url = new URL(location.href);
-  const docId = url.pathname.match(/^\/doc\/(.+)$/);
-  if (docId) return renderDoc(run, docId[1], url.searchParams);
   const q = url.searchParams.get('q');
   input.value = q || '';
+  form.elements.mode.value = url.searchParams.get('mode') === 'and' ? 'and' : 'or';
+  const docId = url.pathname.match(/^\/doc\/(.+)$/);
+  if (docId) return renderDoc(run, docId[1], url.searchParams);
   if (url.pathname !== '/search' || !q) {
-    document.title = 'Wiki search';
+    document.title = 'Gloss';
     show({ home: true });
     return;
   }
@@ -75,7 +94,7 @@ async function renderSearch(run, params) {
   show({ search: true });
   const q = params.get('q');
   const mode = params.get('mode') === 'and' ? 'and' : 'or';
-  document.title = q + ' - Wiki search';
+  document.title = q + ' - Gloss';
   form.elements.mode.value = mode;
   const slow = setTimeout(() => {
     $('results').classList.add('dimmed');
@@ -110,6 +129,12 @@ function showError(error) {
   box.firstChild.setAttribute('aria-hidden', 'true'); // the live region already says it
 }
 
+// The address as a person would read it: "Versailles,_Yvelines", not "%2C".
+function readable(url) {
+  const bare = url.replace(/^https?:\/\//, '');
+  try { return decodeURIComponent(bare); } catch { return bare; }
+}
+
 function showResults(q, data) {
   showTrace(q, data);
   const words = data.terms.map((t) => t.word);
@@ -122,7 +147,7 @@ function showResults(q, data) {
     snippet.innerHTML = r.snippet;
     return el('article', { className: 'result' },
       el('h2', {}, el('a', { href, textContent: r.title })),
-      el('p', { className: 'url', textContent: r.url.replace(/^https?:\/\//, '') }),
+      el('p', { className: 'url', textContent: readable(r.url) }),
       snippet);
   });
 
@@ -151,14 +176,14 @@ function showResults(q, data) {
   $('results').replaceChildren(...list);
 
   const total = Math.min(10, Math.ceil(data.total / 10));
-  const link = (page, textContent) => el('a', {
-    textContent, href: '/search?' + new URLSearchParams({ q, mode: data.mode, page }),
+  const link = (page, textContent, className) => el('a', {
+    textContent, className, href: '/search?' + new URLSearchParams({ q, mode: data.mode, page }),
   });
   $('pages').hidden = total < 2;
   $('pages').replaceChildren(
-    data.page > 1 ? link(data.page - 1, '← Previous') : el('span'),
+    data.page > 1 ? link(data.page - 1, 'Previous', 'prev') : el('span'),
     el('span', { textContent: `Page ${data.page} of ${total}` }),
-    data.page < total ? link(data.page + 1, 'Next →') : el('span'));
+    data.page < total ? link(data.page + 1, 'Next', 'next') : el('span'));
 }
 
 function showTrace(q, data) {
@@ -197,7 +222,7 @@ function showTrace(q, data) {
   const toggle = el('button', { className: 'text-button', type: 'button' });
   const apply = (hidden) => {
     trace.classList.toggle('collapsed', hidden);
-    toggle.textContent = hidden ? 'Show trace' : 'Hide trace';
+    toggle.textContent = hidden ? 'How this search ran' : 'Hide details';
     toggle.setAttribute('aria-expanded', String(!hidden));
   };
   toggle.onclick = () => {
@@ -215,8 +240,8 @@ function showTrace(q, data) {
   trace.classList.remove('timings-open');
   // Animate once, on arrival, not every time the trace is reopened.
   trace.classList.add('arriving');
-  setTimeout(() => trace.classList.remove('arriving'), 300);
-  apply(store.get('trace-hidden') === '1');
+  setTimeout(() => trace.classList.remove('arriving'), 600);
+  apply(store.get('trace-hidden') !== '0');
   trace.replaceChildren(terms, stages, el('div', { className: 'trace-foot' }, total, timings, toggle));
 }
 
@@ -229,7 +254,7 @@ async function renderDoc(run, id, params) {
   try {
     const data = await getJSON(`/api/doc/${encodeURIComponent(id)}?` + new URLSearchParams(q ? { q } : {}));
     if (run !== latest) return;
-    document.title = data.title + ' - Wiki search';
+    document.title = data.title + ' - Gloss';
     const body = el('div', { className: 'body' });
     body.innerHTML = data.body_html;
     const source = /^https?:\/\//.test(data.url)
@@ -253,12 +278,11 @@ document.addEventListener('click', (event) => {
   const link = event.target.closest('a[href^="/search"], a[href^="/doc/"], a[href="/"]');
   if (!link || event.button || event.metaKey || event.ctrlKey || event.shiftKey) return;
   event.preventDefault();
-  history.pushState(null, '', link.getAttribute('href'));
-  render();
   scrollTo(0, 0);
+  navigate(link.getAttribute('href'));
 });
 document.addEventListener('keydown', (event) => {
-  if (event.key === '/' && !form.hidden && document.activeElement !== input
+  if (event.key === '/' && document.activeElement !== input
       && !event.metaKey && !event.ctrlKey) {
     event.preventDefault();
     input.focus();
@@ -266,8 +290,7 @@ document.addEventListener('keydown', (event) => {
 });
 addEventListener('popstate', render);
 
-getJSON('/api/health').then((health) => {
-  $('heading').textContent = `Search ${number.format(health.doc_count)} Wikipedia articles`;
-}).catch(() => {});
 render();
+// The long example would be cut off on a phone.
+if (matchMedia('(max-width: 599px)').matches) input.placeholder = 'Search articles';
 if (location.pathname === '/') input.focus();

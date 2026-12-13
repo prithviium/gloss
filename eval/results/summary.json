@@ -15,14 +15,25 @@
   ],
   "latency": [
     {
-      "engine": "This engine, Python, in memory (SciFact, 5,183 documents, 300 queries, top 10)",
+      "engine": "This engine (Python, in memory)",
       "median_ms": 4.011687487945892,
-      "p95_ms": 8.507545858446974
+      "p95_ms": 8.507545858446974,
+      "corpus": "SciFact, 5,183 documents, 300 queries, top 10"
     },
     {
-      "engine": "Lucene via Pyserini (SciFact, 5,183 documents, 300 queries, top 10)",
+      "engine": "Lucene (Pyserini)",
       "median_ms": 0.6428544875234365,
-      "p95_ms": 0.9490291573456489
+      "p95_ms": 0.9490291573456489,
+      "corpus": "SciFact, 5,183 documents, 300 queries, top 10"
     }
-  ]
+  ],
+  "index": {
+    "Corpus": "Simple English Wikipedia, 216,530 articles",
+    "Index size on disk": "266 MB",
+    "Time to read the dump and build": "4 min 19 s",
+    "Peak memory while building": "575 MB",
+    "Postings and positions, compressed": "124 MB",
+    "Same at 4 bytes per number": "311 MB (2.5 times larger)",
+    "Search time on this corpus": "median 19 ms, 95th percentile 92 ms"
+  }
 }

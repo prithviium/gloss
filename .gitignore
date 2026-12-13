@@ -5,3 +5,6 @@ indexes/
 __pycache__/
 *.egg-info/
 .DS_Store
+.impeccable/*
+!.impeccable/config.json
+!.impeccable/surfaces/

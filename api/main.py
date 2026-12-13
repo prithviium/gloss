@@ -30,8 +30,7 @@ from query.snippets import snippet
 ROOT = Path(__file__).resolve().parent.parent
 WEB = ROOT / "web"
 RESULTS = ROOT / "eval" / "results"
-CSP = ("default-src 'self'; style-src 'self' https://fonts.googleapis.com; "
-       "font-src https://fonts.gstatic.com; frame-ancestors 'none'")
+CSP = "default-src 'self'; frame-ancestors 'none'"
 log = logging.getLogger("uvicorn.error")
 
 
@@ -114,6 +113,7 @@ def create_app(engine=None, limiter: RateLimiter | None = None,
                  getattr(request.state, "results", "-"))
         response.headers["Content-Security-Policy"] = CSP
         response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["Cache-Control"] = "no-cache"  # else browsers keep old styles and scripts
         return response
 
     @app.get("/api/search", dependencies=[Depends(limit)])

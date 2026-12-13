@@ -38,6 +38,13 @@ def summarise(qrels: dict, runs_dir: Path, latency_file: Path) -> dict:
             "median_ms": latency[source]["median_ms"],
             "p95_ms": latency[source]["p95_ms"],
         }]
+    index_file = latency_file.with_name("index.json")  # from eval.measure_index
+    if index_file.exists():
+        summary["index"] = json.loads(index_file.read_text(encoding="utf-8"))
+        if latency_file.exists():
+            served = json.loads(latency_file.read_text(encoding="utf-8"))["server"]
+            summary["index"]["Search time on this corpus"] = (
+                f"median {served['median_ms']:.0f} ms, 95th percentile {served['p95_ms']:.0f} ms")
     return summary
 
 

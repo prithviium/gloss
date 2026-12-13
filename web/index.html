@@ -3,20 +3,21 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Wiki search</title>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;600&family=Literata:opsz,wght@7..72,400;7..72,600&display=swap">
-  <link rel="stylesheet" href="/static/style.css">
-  <script src="/static/app.js" defer></script>
+  <title>Gloss</title>
+  <link rel="icon" href="/static/favicon.svg">
+  <link rel="stylesheet" href="/static/style.css?v=8">
+  <script src="/static/app.js?v=7" defer></script>
 </head>
 <body>
-  <a class="skip" href="#main">Skip to results</a>
+  <a class="skip" href="#main">Skip to content</a>
   <header class="header">
-    <a class="brand" href="/">Wiki search</a>
-    <nav><a href="/">Search</a> · <a href="/how-it-was-measured">How it was measured</a></nav>
+    <a class="brand" href="/">Gloss</a>
+    <nav><a href="/how-it-was-measured">How it was measured</a></nav>
   </header>
 
   <main class="page" id="main" tabindex="-1">
-    <h1 id="heading" class="display">Search Wikipedia articles</h1>
+    <h1 id="heading" class="display"><span>Search</span> <span class="key">Wikipedia</span> <span>articles.</span></h1>
+    <h1 id="results-heading" class="hidden-text" hidden>Search results</h1>
 
     <form id="form" class="search" action="/search" method="get" role="search">
       <div class="search-row">
@@ -27,31 +28,26 @@
           <span class="button-label">Search</span>
         </button>
       </div>
-      <fieldset id="modes" class="modes" hidden>
-        <legend class="hidden-text">Match</legend>
-        <label class="mode"><input type="radio" name="mode" value="or" checked> Any word</label>
-        <label class="mode"><input type="radio" name="mode" value="and"> All words</label>
-      </fieldset>
     </form>
 
     <div id="home" hidden>
-      <div class="examples">
-        <span>Try</span>
-        <ul>
-          <li><a href="/search?q=black+hole+thermodynamics">black hole thermodynamics</a></li>
-          <li><a href="/search?q=%22treaty+of+versailles%22">"treaty of versailles"</a> <span class="note">(exact phrase)</span></li>
-          <li><a href="/search?q=monsoon+AND+agriculture">monsoon AND agriculture</a> <span class="note">(every word must appear)</span></li>
-        </ul>
-      </div>
       <p>Built from scratch: its own index, BM25 ranking, and a benchmark score you can check.</p>
     </div>
 
-    <section id="trace" class="trace" aria-label="How this query was processed" hidden></section>
-    <p id="count" class="count" aria-live="polite"></p>
+    <div class="toolbar">
+      <fieldset id="modes" class="modes" hidden>
+        <legend class="hidden-text">Match</legend>
+        <label class="mode"><input type="radio" name="mode" value="or" form="form" checked><span>Any word</span></label>
+        <label class="mode"><input type="radio" name="mode" value="and" form="form"><span>All words</span></label>
+      </fieldset>
+      <p id="count" class="count" aria-live="polite"></p>
+      <section id="trace" class="trace" aria-label="How this query was processed" hidden></section>
+    </div>
     <div id="results"></div>
     <nav id="pages" class="pager" aria-label="Result pages" hidden></nav>
     <article id="doc" hidden></article>
 
+    <div class="spacer"></div>
     <footer class="footer">Text from Wikipedia,
       <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>.</footer>
   </main>

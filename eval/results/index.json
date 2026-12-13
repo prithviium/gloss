@@ -1,0 +1,8 @@
+{
+  "Corpus": "Simple English Wikipedia, 216,530 articles",
+  "Index size on disk": "266 MB",
+  "Time to read the dump and build": "4 min 19 s",
+  "Peak memory while building": "575 MB",
+  "Postings and positions, compressed": "124 MB",
+  "Same at 4 bytes per number": "311 MB (2.5 times larger)"
+}

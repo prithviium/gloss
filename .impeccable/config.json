@@ -1,0 +1,17 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "flat-type-hierarchy",
+        "value": "*",
+        "files": [
+          "web/eval.html"
+        ],
+        "createdAt": "2026-12-13T09:43:23.111Z",
+        "reason": "Claude: h1 .display 2.07rem, h2 1.44rem, body 1rem in web/style.css, 1.44x per step; detector finding is a false positive"
+      }
+    ]
+  }
+}

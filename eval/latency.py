@@ -83,8 +83,9 @@ def compare_scifact(folder: Path, k: int = 10) -> list[dict]:
 
     queries = list(load_queries(folder).values())
     corpus = f"SciFact, {engine.reader.num_docs:,} documents, {len(queries)} queries, top {k}"
-    return compare([(f"This engine, Python, in memory ({corpus})", ours),
-                    (f"Lucene via Pyserini ({corpus})", theirs)], queries)
+    rows = compare([("This engine (Python, in memory)", ours),
+                    ("Lucene (Pyserini)", theirs)], queries)
+    return [{**row, "corpus": corpus} for row in rows]
 
 
 def _write(path: Path, result) -> None:

@@ -39,11 +39,11 @@ fetch('/results/summary.json').then((r) => (r.ok ? r.json() : {})).then((data) =
       el('div', { className: 'chart-group' }, el('div', { textContent: title }),
         ...data.latency.map((l) => {
           const bar = el('div', { className: 'bar' });
-          bar.style.width = `${(l[key] / max) * 60}%`;
+          bar.style.width = `${(l[key] / max) * 45}%`;
           return el('div', { className: 'bar-row' }, el('div', { className: 'bar-track' }, bar,
             el('span', { className: 'num', textContent: `${l.engine} ${l[key].toFixed(1)} ms` })));
         })));
-    fill('latency', ...chart, table('Latency in milliseconds', ['Engine', 'Median', '95th percentile'],
+    fill('latency', ...chart, table(['Latency in milliseconds', data.latency[0].corpus].filter(Boolean).join(': '), ['Engine', 'Median', '95th percentile'],
       data.latency.map((l) => [l.engine, l.median_ms.toFixed(1), l.p95_ms.toFixed(1)]), [1, 2]));
   }
 
