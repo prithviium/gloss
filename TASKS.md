@@ -19,13 +19,14 @@ Never edit the other team's files.
 1. **Routes.** The API lives under `/api`: `/api/search`, `/api/doc/{id}`, `/api/health`, `/api/stats`. `/`, `/search?q=`, `/doc/{id}` and `/how-it-was-measured` are web pages. (W4)
 2. **`AND` in queries.** An uppercase `AND` outside quotes switches the query to all-words mode and is not searched as a word. The response `mode` is then `and`. Lowercase `and` stays an ordinary stop word. (W1; W4 shows "All words" as selected)
 3. **Dark-mode Search button.** Its text is `#14171E`, not white, on `#8FA6FF`. Light mode keeps white text. (W4)
+4. **Exact phrases** (PRD Q2 and §10 win over Architecture §6.3). A quoted phrase matches the same words in the same order after NFKC and lowercasing, punctuation ignored. No stemming, and stop words count. (W1)
 
 ## PRD team
 
 | Worker | Session | Owns | PRD stages |
 |---|---|---|---|
 | W1 Ranking core (critical path) | gloss-2a | `analysis/`, `query/parser.py`, `engine.py`, `bm25.py`, `memory_index.py`, `cli.py`; `tests/test_analyser.py`, `test_bm25.py`, `test_engine.py`, `test_phrase.py` | 1, 2, 6 |
-| W2 Data and evaluation | gloss-5c | `ingest/beir.py`, download scripts, `DATA.md`, `eval/run_beir.py`, `run_baseline.py`, `score.py`, CI workflow | 2 |
+| W2 Data and evaluation | gloss-5c | `ingest/beir.py`, download scripts, `DATA.md`, `eval/run_beir.py`, `run_baseline.py`, `score.py`, `eval/results/summary.json`, `tests/test_eval.py`, CI workflow | 2 |
 | W3 Demo data, snippets, speed | gloss-ce | `ingest/wiki.py`, `query/snippets.py`, `eval/latency.py`, `tests/test_wiki.py`, `test_snippets.py` | 5, 6, 7 |
 | W4 API and web | gloss-bb | `api/`, `web/`, rate limit, `tests/test_api.py`, `Dockerfile` | 8 |
 
@@ -39,6 +40,8 @@ Each worker uses its own worktree and branch under `.worktrees/`. Commit there; 
 2. Alongside: W3 snippets and Wikipedia parser. W4 API and pages against a stub engine.
 3. **Gate:** our nDCG@10 on SciFact is within ±0.01 of the baseline. Until then, the on-disk reader is not wired into the engine and no speed or Rust work starts.
 4. After the gate: on-disk index, full Wikipedia build, comparison, deploy.
+
+**Gate passed** (SciFact test, k1 0.9, b 0.4): nDCG@10 0.6759 vs Pyserini 0.6789; Recall@100 0.9287 vs 0.9253.
 
 ## Shared interfaces
 
