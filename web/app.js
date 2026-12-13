@@ -23,9 +23,9 @@ async function getJSON(url) {
 }
 
 // Uppercase AND outside quotes forces all-words mode, so "Any word" has to remove it.
-const withoutAnd = (q) => q.split('"')
-  .map((part, i) => (i % 2 ? part : part.replace(/\bAND\b/g, ' ').replace(/ {2,}/g, ' ')))
-  .join('"').trim();
+const withoutAnd = (q) => q.split(/(["“”])/) // parts at 0, 4, 8… are outside quotes
+  .map((part, i) => (i % 4 ? part : part.replace(/(?<!\S)AND(?!\S)/g, ' ').replace(/ {2,}/g, ' ')))
+  .join('').trim();
 
 function go(params) {
   history.pushState(null, '', '/search?' + new URLSearchParams(params));
@@ -111,9 +111,9 @@ function showError(error) {
 }
 
 function showResults(q, data) {
-  showTrace(data);
+  showTrace(q, data);
   const words = data.terms.map((t) => t.word);
-  const allIgnored = data.terms.length > 0 && data.terms.every((t) => t.ignored) && !data.phrases.length;
+  const allIgnored = data.terms.length > 0 && data.terms.every((t) => t.ignored);
   const list = data.results.map((r) => {
     const href = `/doc/${r.doc_id}?` + new URLSearchParams(
       { q, mode: data.mode, page: data.page });
@@ -125,7 +125,7 @@ function showResults(q, data) {
       snippet);
   });
 
-  let count = data.total === 1 ? '1 result' : `About ${number.format(data.total)} results`;
+  let count = data.total === 1 ? '1 result' : `${number.format(data.total)} results`;
   if (!data.results.length) {
     count = '';
     const message = el('p');
@@ -160,23 +160,29 @@ function showResults(q, data) {
     data.page < total ? link(data.page + 1, 'Next →') : el('span'));
 }
 
-function showTrace(data) {
+function showTrace(q, data) {
   const trace = $('trace');
   trace.hidden = !data.terms.length && !data.phrases.length;
 
   const terms = el('dl', { className: 'terms' });
+  // A quoted phrase shows as one unit below, so its words are listed only if also typed outside quotes.
+  const wordsIn = (parts) => new Set(parts.join(' ').normalize('NFKC').toLowerCase().match(/[\p{L}\p{N}]+/gu));
+  const parts = q.split(/["“”]/);
+  const quoted = wordsIn(parts.filter((_, i) => i % 2));
+  const unquoted = wordsIn(parts.filter((_, i) => !(i % 2)));
   for (const t of data.terms) {
+    if (quoted.has(t.word) && !unquoted.has(t.word)) continue;
     terms.append(el('div', { className: 'term' },
       el('dt', {}, t.ignored ? el('s', { textContent: t.word }) : t.word),
       el('dd', {}, ...(t.ignored
         ? [el('span', { className: 'note', textContent: 'ignored' })]
-        : ['→ ', el('mark', { textContent: t.term }),
+        : ['→ ', t.df ? el('mark', { textContent: t.term }) : t.term,
           el('span', { className: 'df num', textContent: `matched ${number.format(t.df)}` })]))));
   }
   for (const p of data.phrases) {
     terms.append(el('div', { className: 'term' },
       el('dt', { textContent: `"${p.text}"` }),
-      el('dd', { className: 'num', textContent: `checked positions in ${number.format(p.checked_docs)} articles` })));
+      el('dd', { className: 'num', textContent: `checked positions in ${number.format(p.checked_docs)} ${p.checked_docs === 1 ? 'article' : 'articles'}` })));
   }
 
   const ms = (value) => `${Number(value).toFixed(1)} ms`;
@@ -206,6 +212,9 @@ function showTrace(data) {
     timings.setAttribute('aria-expanded', String(open));
   };
   trace.classList.remove('timings-open');
+  // Animate once, on arrival, not every time the trace is reopened.
+  trace.classList.add('arriving');
+  setTimeout(() => trace.classList.remove('arriving'), 300);
   apply(store.get('trace-hidden') === '1');
   trace.replaceChildren(terms, stages, el('div', { className: 'trace-foot' }, total, timings, toggle));
 }

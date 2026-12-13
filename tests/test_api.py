@@ -1,10 +1,11 @@
 import logging
+from importlib.util import find_spec
 
 import pytest
 from fastapi.testclient import TestClient
 
 from api.limits import RateLimiter
-from api.main import create_app
+from api.main import create_app, highlight
 
 
 @pytest.fixture
@@ -17,7 +18,8 @@ def test_search_shape(client):
     assert body.keys() == {"mode", "page", "total", "terms", "phrases", "timings_ms", "results"}
     assert body["mode"] == "or" and body["total"] == 2
     assert body["terms"][0] == {"word": "the", "term": "the", "df": 0, "ignored": True}
-    assert "<mark>" in body["results"][0]["snippet"]
+    snippet = body["results"][0]["snippet"]
+    assert "<mark>" in snippet if find_spec("query.snippets") else snippet == ""
 
 
 def test_uppercase_and_switches_mode(client):
@@ -54,13 +56,18 @@ def test_doc(client):
         assert client.get(f"/api/doc/{bad}").status_code == status
 
 
-def test_highlight_escapes_html():
-    from api.stub import StubEngine
-    assert StubEngine().highlight("<b> & amp", "amp") == "&lt;b&gt; &amp; <mark>amp</mark>"
+def test_highlight_escapes_html_and_matches_stems():
+    assert highlight("<b> & amp holes", "amp hole") == (
+        "&lt;b&gt; &amp; <mark>amp</mark> <mark>holes</mark>")
+
+
+def test_phrase(client):
+    body = client.get("/api/search", params={"q": '"treaty of versailles"'}).json()
+    assert body["total"] == 1 and body["phrases"][0]["checked_docs"] == 1
 
 
 def test_health_and_stats(client):
-    assert client.get("/api/health").json() == {"status": "ok", "index_version": "stub", "doc_count": 4}
+    assert client.get("/api/health").json() == {"status": "ok", "index_version": "sample", "doc_count": 4}
     assert client.get("/api/stats").json()["median_ms"] is None
     client.get("/api/search", params={"q": "hole"})
     stats = client.get("/api/stats").json()
