@@ -11,3 +11,7 @@ eval = ["ir_measures"]
 [tool.pytest.ini_options]
 pythonpath = ["."]
 testpaths = ["tests"]
+
+[tool.setuptools]
+packages = ["analysis", "api", "eval", "ingest", "query"]
+py-modules = ["contracts"]
