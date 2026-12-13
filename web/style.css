@@ -76,7 +76,7 @@ mark { background: var(--highlight); color: var(--ink); font-weight: 600;
 .collapsed .terms, .collapsed .stages, .collapsed .timings-button { display: none; }
 .timings-button { display: none; }
 @media (prefers-reduced-motion: no-preference) {
-  .stages li, .total { animation: fill 48ms both; }
+  .arriving .stages li, .arriving .total { animation: fill 48ms both; }
   @keyframes fill { from { opacity: 0; } }
 }
 
@@ -97,7 +97,7 @@ mark { background: var(--highlight); color: var(--ink); font-weight: 600;
 .section { margin-top: var(--space-7); }
 .section h2 { font-size: var(--t-h2); line-height: 1.25; margin-bottom: var(--space-3); }
 .scroll { overflow-x: auto; }
-table { border-collapse: collapse; width: 100%; font-size: var(--t-ui); }
+table { border-collapse: separate; border-spacing: 0; width: 100%; font-size: var(--t-ui); }
 caption { text-align: left; color: var(--graphite); font-size: var(--t-small); margin-bottom: var(--space-2); }
 th, td { text-align: left; padding: var(--space-2) var(--space-4) var(--space-2) 0;
          border-bottom: 1px solid var(--rule); white-space: nowrap; font-weight: 400; }

@@ -1,10 +1,14 @@
 """HTTP API and web pages. Run: uvicorn api.main:app --no-access-log"""
 
+import html
 import logging
+import os
 import statistics
 import time
+import unicodedata
 from collections import deque
 from datetime import datetime, timezone
+from importlib.util import find_spec
 from pathlib import Path
 from typing import Literal
 
@@ -13,13 +17,15 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
+from analysis.analyser import analyse
 from api.limits import RateLimiter
-from api.stub import StubEngine
+from api.sample import DOCUMENTS
+from query.engine import MAX_CHARS, Engine
+from query.memory_index import MemoryIndex
 
 ROOT = Path(__file__).resolve().parent.parent
 WEB = ROOT / "web"
 RESULTS = ROOT / "eval" / "results"
-MAX_CHARS, MAX_WORDS = 512, 50
 CSP = ("default-src 'self'; style-src 'self' https://fonts.googleapis.com; "
        "font-src https://fonts.gstatic.com; frame-ancestors 'none'")
 log = logging.getLogger("uvicorn.error")
@@ -34,20 +40,30 @@ def _error(status: int, code: str, message: str) -> JSONResponse:
     return JSONResponse({"error": code, "message": message}, status)
 
 
-def _check_query(q: str) -> None:
-    if not q.strip():
-        raise ApiError(400, "empty", "Type a word or phrase to search.")
-    if len(q.split()) > MAX_WORDS:
-        raise ApiError(400, "too_long",
-                       "Queries are limited to 50 words. Shorten it and search again.")
-    if len(q) > MAX_CHARS:
-        raise ApiError(400, "too_long",
-                       "Queries are limited to 512 characters. Shorten it and search again.")
+def highlight(text: str, q: str) -> str:
+    """HTML-escaped full text with <mark> around words the query searched for."""
+    terms = {t.term for t in analyse(q) if not t.stop}
+    text = unicodedata.normalize("NFKC", text)  # token offsets refer to this form
+    parts, cursor = [], 0
+    for t in analyse(text):
+        if not t.stop and t.term in terms:
+            parts += [html.escape(text[cursor:t.start]),
+                      f"<mark>{html.escape(text[t.start:t.end])}</mark>"]
+            cursor = t.end
+    return "".join(parts) + html.escape(text[cursor:])
+
+
+def sample_engine() -> Engine:
+    snippet = None
+    if find_spec("query.snippets"):  # snippets are empty until that module is merged
+        from query.snippets import make_snippet as snippet
+    return Engine(MemoryIndex(DOCUMENTS), snippet=snippet)
 
 
 def create_app(engine=None, limiter: RateLimiter | None = None) -> FastAPI:
-    engine = engine or StubEngine()
-    limiter = limiter or RateLimiter()
+    engine = engine or sample_engine()
+    # Raise GLOSS_RATE_LIMIT to run eval/latency.py against a local server.
+    limiter = limiter or RateLimiter(limit=int(os.environ.get("GLOSS_RATE_LIMIT", 30)))
     latencies: deque[float] = deque(maxlen=1000)
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 
@@ -82,26 +98,31 @@ def create_app(engine=None, limiter: RateLimiter | None = None) -> FastAPI:
     @app.get("/api/search", dependencies=[Depends(limit)])
     def search(request: Request, q: str = "", k: int = Query(10, ge=1, le=100),
                mode: Literal["or", "and"] = "or", page: int = Query(1, ge=1, le=10)):
-        _check_query(q)
+        if not q.strip():
+            raise ApiError(400, "empty", "Type a word or phrase to search.")
         start = time.perf_counter()
-        response = engine.search(q, k=k, mode=mode, page=page)
+        try:
+            response = engine.search(q, k=k, mode=mode, page=page)
+        except ValueError as error:  # the other parameters are validated above: length limits
+            raise ApiError(400, "too_long", f"{error} Shorten it and search again.")
         latencies.append((time.perf_counter() - start) * 1000)
         request.state.results = len(response["results"])
         return response
 
     @app.get("/api/doc/{doc_id}", dependencies=[Depends(limit)])
     def document(doc_id: int, q: str = ""):
-        if q:
-            _check_query(q)
-        doc = engine.doc(doc_id) if 0 <= doc_id < engine.num_docs else None
-        if doc is None:
+        if len(q) > MAX_CHARS:
+            raise ApiError(400, "too_long", f"Queries are limited to {MAX_CHARS} characters. "
+                           "Shorten it and search again.")
+        if not 0 <= doc_id < engine.reader.num_docs:
             raise ApiError(404, "not_found", "There is no article with that number.")
+        doc = engine.reader.doc(doc_id)
         return {"doc_id": doc.doc_id, "title": doc.title, "url": doc.url, "body": doc.body,
-                "body_html": engine.highlight(doc.body, q)}
+                "body_html": highlight(doc.body, q)}
 
     @app.get("/api/health")
     def health():
-        return {"status": "ok", "index_version": engine.version, "doc_count": engine.num_docs}
+        return {"status": "ok", "index_version": "sample", "doc_count": engine.reader.num_docs}
 
     @app.get("/api/stats")
     def stats():
@@ -109,7 +130,7 @@ def create_app(engine=None, limiter: RateLimiter | None = None) -> FastAPI:
             if len(latencies) > 1 else None
         only = latencies[0] if latencies else None
         return {
-            "index_bytes": engine.index_bytes, "searches": len(latencies),
+            "index_bytes": None, "searches": len(latencies),
             "median_ms": statistics.median(latencies) if latencies else None,
             "p95_ms": cuts[-1] if cuts else only,
         }
