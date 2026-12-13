@@ -78,7 +78,7 @@ Rules:
 - Sentence case everywhere. No all-caps labels.
 - No text smaller than 14 px.
 - Serif body text gets line height 1.6; interface text 1.4.
-- Measure: result column max `68ch`; document body max `70ch`.
+- Measure: no maximum. Results and document text fill the window between the page margins.
 
 ### 2.4 Spacing and shape
 
@@ -178,7 +178,7 @@ The first thing a visitor sees is the thing itself: an empty search box ready to
 
 ### 4.3 Document (`/doc/{id}`)
 
-A reading page: title, source link, full text at `70ch`, query terms still highlighted if the visitor came from a search, and a "Back to results" link that keeps the query. Attribution under the title.
+A reading page: title, source link, full text across the page width, query terms still highlighted if the visitor came from a search, and a "Back to results" link that keeps the query. Attribution under the title.
 
 ### 4.4 Evaluation (`/how-it-was-measured`)
 
@@ -298,8 +298,6 @@ Touch targets at least 44 × 44 px on small screens.
 
   --radius-control: 6px;
   --radius-mark: 2px;
-  --measure-results: 68ch;
-  --measure-doc: 70ch;
 }
 
 @media (prefers-color-scheme: dark) {

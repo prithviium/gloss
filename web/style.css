@@ -9,7 +9,6 @@
   --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px;
   --space-5: 24px; --space-6: 32px; --space-7: 48px; --space-8: 72px;
   --radius-control: 6px; --radius-mark: 2px;
-  --measure-results: 68ch; --measure-doc: 70ch;
   --margin: var(--space-8);
   color-scheme: light dark;
 }
@@ -41,7 +40,7 @@ mark { background: var(--highlight); color: var(--ink); font-weight: 600;
           padding: var(--space-4) var(--margin); }
 .brand { font-weight: 600; }
 .header a.brand { color: var(--ink); }
-.page { padding: var(--space-7) var(--margin); max-width: var(--measure-results); font-size: var(--t-body); }
+.page { padding: var(--space-7) var(--margin); font-size: var(--t-body); }
 .display { font-size: var(--t-display); line-height: 1.15; margin-bottom: var(--space-5); }
 
 .search-row { display: flex; gap: var(--space-2); }
@@ -89,7 +88,8 @@ mark { background: var(--highlight); color: var(--ink); font-weight: 600;
 .pager { display: flex; justify-content: space-between; align-items: center; margin-top: var(--space-6); }
 .pager a { display: inline-flex; align-items: center; min-height: 44px; }
 .title { font-size: var(--t-h1); line-height: 1.2; margin-top: var(--space-5); }
-.body { max-width: var(--measure-doc); font: var(--t-body)/1.6 var(--font-read); white-space: pre-line; overflow-wrap: anywhere; }
+.body { font: var(--t-body)/1.6 var(--font-read); white-space: pre-line; overflow-wrap: anywhere; }
+.body h2 { font-size: var(--t-h2); line-height: 1.25; }
 .footer { margin-top: var(--space-7); padding-top: var(--space-4); border-top: 1px solid var(--rule);
           color: var(--graphite); font-size: var(--t-small); }
 

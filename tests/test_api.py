@@ -129,3 +129,8 @@ def test_serves_an_on_disk_index(tmp_path, monkeypatch):
     assert health["doc_count"] == 4 and health["index_version"] != "sample"
     assert client.get("/api/search?q=monsoon").json()["results"][0]["title"] == "Monsoon"
     assert client.get("/api/stats").json()["index_bytes"] > 0
+
+
+def test_section_headings_are_shown_as_headings():
+    assert highlight("Intro.\n\n\u2063Early <life>\nBorn.", "born") == (
+        "Intro.\n\n<h2>Early &lt;life&gt;</h2><mark>Born</mark>.")

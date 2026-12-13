@@ -79,6 +79,14 @@ def test_links_point_to_the_dumps_own_wiki(tmp_path):
         assert url == f"https://{expected}.wikipedia.org/wiki/Moon"
 
 
+def test_headings_are_marked_and_empty_ones_at_the_end_dropped(tmp_path):
+    raw = "Intro.\n\n== Life ==\nText.\n\n== References ==\n{{reflist}}\n\n== Other websites ==\n"
+    path = tmp_path / "dump.xml"
+    path.write_text(dump(page(1, "Moon", raw)))
+    # The length test sees the headings, so trimming them cannot drop an article.
+    assert [d.body for d in read_documents(path, min_chars=30)] == ["Intro.\n\n\u2063Life\nText."]
+
+
 def test_limit(tmp_path):
     path = tmp_path / "dump.xml"
     path.write_text(PAGES)
@@ -87,5 +95,5 @@ def test_limit(tmp_path):
 
 def test_strip_markup():
     assert strip_markup(ARTICLE) == (
-        "Mars is the fourth planet from the Sun. It is\nred.\nSurface\n\nIron oxide, see NASA."
+        "Mars is the fourth planet from the Sun. It is\nred.\n\u2063Surface\n\nIron oxide, see NASA."
     )

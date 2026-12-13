@@ -4,6 +4,7 @@ import asyncio
 import html
 import logging
 import os
+import re
 import statistics
 import time
 import unicodedata
@@ -21,6 +22,7 @@ from analysis.analyser import analyse
 from api.limits import RateLimiter
 from api.sample import DOCUMENTS
 from index import open_index
+from ingest.wiki import HEADING
 from query.engine import MAX_CHARS, Engine
 from query.memory_index import MemoryIndex
 from query.snippets import snippet
@@ -52,7 +54,8 @@ def highlight(text: str, q: str) -> str:
             parts += [html.escape(text[cursor:t.start]),
                       f"<mark>{html.escape(text[t.start:t.end])}</mark>"]
             cursor = t.end
-    return "".join(parts) + html.escape(text[cursor:])
+    marked = "".join(parts) + html.escape(text[cursor:])
+    return re.sub(rf"(?m)^{HEADING}(.+)\n?", r"<h2>\1</h2>", marked)
 
 
 def sample_engine() -> Engine:

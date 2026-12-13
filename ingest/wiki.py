@@ -15,6 +15,9 @@ from contracts import Document
 
 log = logging.getLogger(__name__)
 
+# Starts each section heading line in a body. Invisible, and not part of any word.
+HEADING = "\u2063"
+
 # The template name must end right here, so {{disambiguation needed}} does not match.
 _DISAMBIGUATION = re.compile(
     r"\{\{\s*(?:[^{}|\n]*\bdisambiguation|disambig|dab|hndis|geodis)\s*[|}]", re.I
@@ -41,7 +44,7 @@ _REPLACE = [
         (r"</?[a-zA-Z][^<>]*>", " "),
         (r"'{2,}", ""),
         (r"__[A-Z]+__", ""),
-        (r"^=+[ \t]*(.*?)[ \t]*=+[ \t]*$", r"\1"),
+        (r"^=+[ \t]*(.*?)[ \t]*=+[ \t]*$", HEADING + r"\1"),
         (r"^[*#:;]+[ \t]*", ""),
         (r"^-{4,}", ""),
     )
@@ -63,6 +66,7 @@ def _link_text(match: re.Match) -> str:
 
 
 def strip_markup(text: str) -> str:
+    text = text.replace(HEADING, "")
     for pattern in _DROP:
         text = pattern.sub("", text)
     text = _repeat(_TEMPLATE, "", text)
@@ -75,6 +79,11 @@ def strip_markup(text: str) -> str:
     text = html.unescape(text)
     text = re.sub(r"[^\S\n]+", " ", text)
     return re.sub(r" ?\n(?: ?\n)+ ?", "\n\n", text).strip()
+
+
+def _trim_headings(body: str) -> str:
+    """Headings at the end have nothing left under them (reference lists and the like)."""
+    return re.sub(rf"(?:\s*{HEADING}[^\n]*)+\Z", "", body)
 
 
 def _pages(path: str) -> Iterator[tuple[str, ET.Element]]:
@@ -128,7 +137,7 @@ def read_documents(
             counts["skipped_short"] += 1
             continue
         url = site + quote(title.replace(" ", "_"))
-        yield Document(doc_id, page.findtext("{*}id", ""), title, body, url)
+        yield Document(doc_id, page.findtext("{*}id", ""), title, _trim_headings(body), url)
         doc_id += 1
         counts["kept"] += 1
     log.info("Wikipedia pages: %s", dict(counts))

@@ -5,19 +5,19 @@
   "date": "2026-12-13",
   "query_file": "queries-wiki-v1.txt",
   "query_file_sha256": "fc03bb0dc80282a4c970ad22872b14c4724f29ae6b1f97cc860be9de0ed9cf7b",
-  "open_index_ms": 24.838000012096018,
+  "open_index_ms": 23.498875001678243,
   "health": {
     "status": "ok",
-    "index_version": "abb37bedc432",
-    "doc_count": 216187
+    "index_version": "427e64e9acbf",
+    "doc_count": 216530
   },
   "queries": 100,
   "client": {
-    "median_ms": 19.330499999341555,
-    "p95_ms": 88.74365864758147
+    "median_ms": 20.912457999656908,
+    "p95_ms": 93.86700059112627
   },
   "server": {
-    "median_ms": 18.14577099867165,
-    "p95_ms": 87.23658538656309
+    "median_ms": 18.984937996719964,
+    "p95_ms": 91.93795384489931
   }
 }
