@@ -1,0 +1,16 @@
+{
+  "quality": [
+    {
+      "engine": "This engine",
+      "ndcg10": 0.6759,
+      "recall100": 0.9287,
+      "settings": "k1 0.9, b 0.4"
+    },
+    {
+      "engine": "Lucene (Pyserini 2.5.0)",
+      "ndcg10": 0.6789,
+      "recall100": 0.9253,
+      "settings": "k1 0.9, b 0.4"
+    }
+  ]
+}
