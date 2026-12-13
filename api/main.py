@@ -56,7 +56,7 @@ def highlight(text: str, q: str) -> str:
 def sample_engine() -> Engine:
     snippet = None
     if find_spec("query.snippets"):  # snippets are empty until that module is merged
-        from query.snippets import make_snippet as snippet
+        from query.snippets import snippet
     return Engine(MemoryIndex(DOCUMENTS), snippet=snippet)
 
 
