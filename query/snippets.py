@@ -34,7 +34,6 @@ def snippet(
     body: str,
     terms: Collection[str],
     phrases: Sequence[str] = (),
-    *,
     analyse: Callable[[str], list[Token]] | None = None,
 ) -> str:
     """HTML-escaped snippet of `body` with <mark> around matches.
