@@ -54,11 +54,14 @@ def _exact(phrase: str) -> Callable[[str], bool] | None:
 class Engine:
     def __init__(self, reader: IndexReader, k1: float = 0.9, b: float = 0.4,
                  title_weight: float = 0.0,
-                 snippet: Callable[[str, set[str]], str] | None = None):
-        """snippet(body, terms) must return HTML-escaped text; without it snippets are empty."""
+                 snippet: Callable[..., str] | None = None):
+        """snippet(body, terms) must return HTML-escaped text; without it snippets are empty.
+
+        For a query with quoted phrases it is called as snippet(body, terms, phrases).
+        """
         self.reader, self.k1, self.b = reader, k1, b
         self.weights = {"body": 1.0, "title": title_weight} if title_weight else {"body": 1.0}
-        self.snippet = snippet or (lambda body, terms: "")
+        self.snippet = snippet or (lambda *_: "")
 
     def rank(self, text: str, k: int = 100) -> list[tuple[int, float]]:
         """Plain bag of words for evaluation: no quotes, no AND, no length limits."""
@@ -107,10 +110,12 @@ class Engine:
         scored = perf_counter()
 
         results = []
+        quoted = (list(parsed.phrases),) if parsed.phrases else ()
         for doc_id, score in hits[(page - 1) * k:]:
             doc = self.reader.doc(doc_id)
             results.append({"doc_id": doc_id, "title": doc.title, "url": doc.url,
-                            "score": score, "snippet": self.snippet(doc.body, set(counts))})
+                            "score": score,
+                            "snippet": self.snippet(doc.body, set(counts), *quoted)})
         end = perf_counter()
 
         marks = {"analyse": (start, analysed), "lookup": (analysed, looked_up),
