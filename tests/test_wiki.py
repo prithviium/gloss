@@ -10,7 +10,7 @@ ARTICLE = """{{Infobox planet|name={{nowrap|Mars}}}}
 '''Mars''' is the [[Solar System|fourth planet]] from the [[Sun]].<ref name="a" /> It is
 red.<ref>{{cite web|title=Hidden}}</ref><!-- note -->
 == Surface ==
-[[File:Mars.jpg|thumb|A view of [[Olympus Mons]]]]
+[[File:Mars.jpg|thumb|A view of [[Olympus Mons]] by [https://example.org NASA]]]
 {| class="wikitable"
 |-
 | Cell
