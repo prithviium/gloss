@@ -12,5 +12,17 @@
       "recall100": 0.9253,
       "settings": "k1 0.9, b 0.4"
     }
+  ],
+  "latency": [
+    {
+      "engine": "This engine, Python, in memory (SciFact, 5,183 documents, 300 queries, top 10)",
+      "median_ms": 4.011687487945892,
+      "p95_ms": 8.507545858446974
+    },
+    {
+      "engine": "Lucene via Pyserini (SciFact, 5,183 documents, 300 queries, top 10)",
+      "median_ms": 0.6428544875234365,
+      "p95_ms": 0.9490291573456489
+    }
   ]
 }
