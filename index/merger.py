@@ -125,7 +125,7 @@ def write_index(paths: list[Path], out_dir: Path, lengths: list, avg_len: list) 
             entry.append(field)
             for value in (df, postings_at, postings_len, positions_at, positions_len):
                 write_uint(entry, value)
-            entry += fmt.MAX_SCORE.pack(max_score)
+            entry += fmt.pack_max_score(max_score)
             terms.write(entry)
 
             previous_term = term

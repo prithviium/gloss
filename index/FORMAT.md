@@ -36,7 +36,7 @@ u8   field
 uint df
 uint postings_offset, uint postings_len
 uint positions_offset, uint positions_len
-f32  max_score     max over documents of idf * tf_weight (query.bm25), k1 0.9, b 0.4
+f32  max_score     max over documents of idf * tf_weight (query.bm25), k1 0.9, b 0.4; rounded up
 ```
 
 Then one u64 file offset per block, then `FOOTER` (number of blocks, number of entries).

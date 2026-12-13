@@ -36,3 +36,11 @@ FOOTER = struct.Struct("<II")  # terms.dict: blocks, entries. docs.idx: docs, bl
 def analyser_hash(settings: dict) -> str:
     text = json.dumps(settings, sort_keys=True, separators=(",", ":"))
     return hashlib.sha256(text.encode()).hexdigest()
+
+
+def pack_max_score(value: float) -> bytes:
+    """f32 rounded up, so it stays an upper bound. value must not be negative."""
+    data = MAX_SCORE.pack(value)
+    if MAX_SCORE.unpack(data)[0] < value:
+        data = U32.pack(U32.unpack(data)[0] + 1)
+    return data
