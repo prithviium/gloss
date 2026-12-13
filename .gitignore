@@ -1,0 +1,7 @@
+data/
+indexes/
+.worktrees/
+.venv/
+__pycache__/
+*.egg-info/
+.DS_Store
