@@ -5,6 +5,7 @@ import pytest
 pytest.importorskip("ir_measures")
 
 from eval.score import read_run, score, write_run
+from eval.summarise import RUNS, summarise
 from ingest.beir import load_documents, load_qrels, load_queries
 
 
@@ -30,3 +31,20 @@ def test_beir_loader(tmp_path):
     assert [(d.doc_id, d.ext_id, d.body) for d in docs] == [(0, "9", "T x"), (1, "3", "U y")]
     assert load_qrels(tmp_path) == {"1": {"9": 1}}
     assert load_queries(tmp_path) == {"1": "kept"}
+
+
+def test_summary_includes_latency_only_when_measured(tmp_path):
+    for _, run_file, _ in RUNS:
+        write_run(tmp_path / run_file, {"q": {"a": 1.0}}, "t")
+    latency = tmp_path / "latency.json"
+    qrels = {"q": {"a": 1}}
+    assert "latency" not in summarise(qrels, tmp_path, latency)
+    latency.write_text(
+        '{"health": {"doc_count": 1200}, "client": {"median_ms": 9, "p95_ms": 9},'
+        ' "server": {"median_ms": 2, "p95_ms": 3}}'
+    )
+    summary = summarise(qrels, tmp_path, latency)
+    assert [q["ndcg10"] for q in summary["quality"]] == [1.0, 1.0]
+    assert summary["latency"] == [
+        {"engine": "This engine (server time, 1,200 documents)", "median_ms": 2, "p95_ms": 3}
+    ]
