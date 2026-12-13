@@ -1,11 +1,13 @@
 """python -m query.cli "black hole" [--docs corpus.jsonl]"""
 
 import argparse
+import html
 import json
 
 from contracts import Document
 from query.engine import Engine
 from query.memory_index import MemoryIndex
+from query.snippets import snippet
 
 SAMPLE = [
     ("Black hole", "A black hole is a region of spacetime where gravity stops light escaping."),
@@ -36,12 +38,14 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--mode", choices=("or", "and"), default="or")
     args = parser.parse_args(argv)
     try:
-        response = Engine(MemoryIndex(load(args.docs))).search(args.query, args.k, args.mode)
+        response = Engine(MemoryIndex(load(args.docs)), snippet=snippet).search(args.query, args.k, args.mode)
     except ValueError as error:
         parser.error(str(error))
     print(f"{response['total']} matching, {response['timings_ms']['total']:.2f} ms")
     for n, hit in enumerate(response["results"], 1):
         print(f"{n:>3}. {hit['score']:.4f}  [{hit['doc_id']}] {hit['title']}")
+        marked = hit["snippet"].replace("<mark>", "[").replace("</mark>", "]")
+        print(f"     {html.unescape(marked)}")
 
 
 if __name__ == "__main__":

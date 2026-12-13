@@ -30,6 +30,12 @@ def analyse(text: str) -> list[Token]:
     return tokens
 
 
+def words(text: str) -> list[str]:
+    """Unstemmed words for exact phrases: analyse()'s boundaries, possessive and stop words kept."""
+    return [m[0].lower().replace("’", "'")
+            for m in _WORD.finditer(unicodedata.normalize("NFKC", text))]
+
+
 def settings() -> dict:
     """Stored (hashed) in the index manifest. Bump version when tokenising logic changes."""
     return {
