@@ -98,3 +98,11 @@ def test_case_folding_does_not_depend_on_position():
     e = engine("İSTANBUL ΟΔΟΣ.", "istanbul οδοσ")
     assert ids(e.search('"İstanbul οδός"')) == []  # accents still count
     assert ids(e.search('"istanbul οδοσ"')) == [1]
+
+
+def test_snippet_gets_the_quoted_strings_only_when_there_are_some():
+    calls = []
+    e = engine("a Black Hole", snippet=lambda body, terms, *rest: calls.append(rest) or "")
+    e.search("black hole")
+    e.search('"Black Hole" "a black"')
+    assert calls == [(), (["Black Hole", "a black"],)]
