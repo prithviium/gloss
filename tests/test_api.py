@@ -1,0 +1,93 @@
+import logging
+
+import pytest
+from fastapi.testclient import TestClient
+
+from api.limits import RateLimiter
+from api.main import create_app
+
+
+@pytest.fixture
+def client():
+    return TestClient(create_app(limiter=RateLimiter(limit=1000)))
+
+
+def test_search_shape(client):
+    body = client.get("/api/search", params={"q": "the black hole"}).json()
+    assert body.keys() == {"mode", "page", "total", "terms", "phrases", "timings_ms", "results"}
+    assert body["mode"] == "or" and body["total"] == 2
+    assert body["terms"][0] == {"word": "the", "term": "the", "df": 0, "ignored": True}
+    assert "<mark>" in body["results"][0]["snippet"]
+
+
+def test_uppercase_and_switches_mode(client):
+    assert client.get("/api/search", params={"q": "monsoon AND agriculture"}).json()["mode"] == "and"
+    assert client.get("/api/search", params={"q": '"rock AND roll"'}).json()["mode"] == "or"
+
+
+@pytest.mark.parametrize("q", [
+    "", "   ", "a" * 513, "word " * 51, "\x00", "🌧️ مرحبا", '"unmatched', "AND", '""',
+    "<script>alert(1)</script>", "the of and",
+])
+def test_odd_queries_never_500(client, q):
+    assert client.get("/api/search", params={"q": q}).status_code in (200, 400)
+
+
+def test_limits_on_words_and_characters(client):
+    for q in ("word " * 51, "a" * 513):
+        response = client.get("/api/search", params={"q": q})
+        assert response.status_code == 400 and response.json()["error"] == "too_long"
+    assert client.get("/api/search", params={"q": "word " * 50}).status_code == 200
+
+
+@pytest.mark.parametrize("params", [{"k": 0}, {"k": 101}, {"k": "x"}, {"page": 0},
+                                    {"page": 11}, {"mode": "xor"}])
+def test_bad_parameters(client, params):
+    assert client.get("/api/search", params={"q": "hole", **params}).status_code == 400
+
+
+def test_doc(client):
+    body = client.get("/api/doc/0", params={"q": "hole"}).json()
+    assert body["title"] == "Black hole thermodynamics"
+    assert "<mark>hole</mark>" in body["body_html"]
+    for bad, status in (("-1", 404), ("99", 404), (str(10**30), 404), ("abc", 400)):
+        assert client.get(f"/api/doc/{bad}").status_code == status
+
+
+def test_highlight_escapes_html():
+    from api.stub import StubEngine
+    assert StubEngine().highlight("<b> & amp", "amp") == "&lt;b&gt; &amp; <mark>amp</mark>"
+
+
+def test_health_and_stats(client):
+    assert client.get("/api/health").json() == {"status": "ok", "index_version": "stub", "doc_count": 4}
+    assert client.get("/api/stats").json()["median_ms"] is None
+    client.get("/api/search", params={"q": "hole"})
+    stats = client.get("/api/stats").json()
+    assert stats["searches"] == 1 and stats["p95_ms"] == stats["median_ms"]
+
+
+def test_rate_limit():
+    now = [0.0]
+    client = TestClient(create_app(limiter=RateLimiter(limit=2, clock=lambda: now[0])))
+    codes = [client.get("/api/search", params={"q": "hole"}).status_code for _ in range(3)]
+    assert codes == [200, 200, 429]
+    assert client.get("/api/health").status_code == 200
+    now[0] = 61.0
+    assert client.get("/api/search", params={"q": "hole"}).status_code == 200
+
+
+def test_log_has_no_query_text(client, caplog):
+    with caplog.at_level(logging.INFO, logger="uvicorn.error"):
+        client.get("/api/search", params={"q": "secretword"})
+        client.get("/search", params={"q": "secretword"})
+    ours = [r.getMessage() for r in caplog.records if r.name == "uvicorn.error"]
+    assert len(ours) == 2 and not any("secretword" in line for line in ours)
+
+
+@pytest.mark.parametrize("path", ["/", "/search?q=x", "/doc/1", "/how-it-was-measured",
+                                  "/static/app.js", "/static/eval.js", "/static/style.css"])
+def test_pages(client, path):
+    response = client.get(path)
+    assert response.status_code == 200
+    assert "default-src 'self'" in response.headers["content-security-policy"]
