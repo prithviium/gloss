@@ -3,6 +3,10 @@
 python -m eval.latency [--url http://127.0.0.1:8000] [--queries FILE] [--index DIR]
 
 Start the server with GLOSS_RATE_LIMIT=100000, or it answers 429 after 30 requests.
+
+python -m eval.latency --compare [--data data/beir/scifact]
+
+Times our engine against Pyserini, both in-process (needs what eval.run_baseline needs).
 """
 
 import argparse
@@ -53,6 +57,42 @@ def measure(search: Callable[[str], dict], queries: Sequence[str], warmup: int =
     return result
 
 
+def compare(engines: Sequence[tuple[str, Callable]], queries: Sequence[str]) -> list[dict]:
+    """One row per (label, search), every engine timed by the same clock and passes."""
+    return [{"engine": label, **measure(search, queries)["client"]} for label, search in engines]
+
+
+def compare_scifact(folder: Path, k: int = 10) -> list[dict]:
+    """Query text in, top-k document ids out: analysis and ranking, no snippets or HTTP."""
+    from pyserini.search.lucene import LuceneSearcher
+
+    from eval.run_baseline import B, INDEX, K1
+    from ingest.beir import load_documents, load_queries
+    from query.engine import Engine
+    from query.memory_index import MemoryIndex
+
+    engine = Engine(MemoryIndex(load_documents(folder)), k1=K1, b=B)
+    lucene = LuceneSearcher.from_prebuilt_index(INDEX)
+    lucene.set_bm25(K1, B)
+
+    def ours(text: str) -> list[str]:
+        return [engine.reader.doc(doc_id).ext_id for doc_id, _ in engine.rank(text, k=k)]
+
+    def theirs(text: str) -> list[str]:
+        return [hit.docid for hit in lucene.search(text, k=k)]
+
+    queries = list(load_queries(folder).values())
+    corpus = f"SciFact, {engine.reader.num_docs:,} documents, {len(queries)} queries, top {k}"
+    return compare([(f"This engine, Python, in memory ({corpus})", ours),
+                    (f"Lucene via Pyserini ({corpus})", theirs)], queries)
+
+
+def _write(path: Path, result) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
+    print(json.dumps(result, indent=2))
+
+
 def _get(url: str) -> dict:
     with urlopen(url, timeout=10) as response:
         return json.load(response)
@@ -63,8 +103,16 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--queries", type=Path, default=QUERIES, help="one query per line")
     parser.add_argument("--url", default="http://127.0.0.1:8000")
     parser.add_argument("--index", help="index directory; also time opening it")
-    parser.add_argument("--out", type=Path, default=Path("eval/results/latency.json"))
+    parser.add_argument("--compare", action="store_true", help="time against Pyserini instead")
+    parser.add_argument("--data", type=Path, default=Path("data/beir/scifact"))
+    parser.add_argument("--out", type=Path, help="default: eval/results/latency[_compare].json")
     args = parser.parse_args(argv)
+    name = "latency_compare.json" if args.compare else "latency.json"
+    out = args.out or Path("eval/results") / name
+
+    if args.compare:
+        _write(out, compare_scifact(args.data))
+        return
 
     queries = load_queries(args.queries)
     if len(queries) < 2:
@@ -90,9 +138,7 @@ def main(argv: list[str] | None = None) -> None:
     result["health"] = _get(base + "/api/health")
     result |= measure(lambda q: _get(f"{base}/api/search?{urlencode({'q': q})}"), queries)
 
-    args.out.parent.mkdir(parents=True, exist_ok=True)
-    args.out.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
-    print(json.dumps(result, indent=2))
+    _write(out, result)
 
 
 if __name__ == "__main__":
