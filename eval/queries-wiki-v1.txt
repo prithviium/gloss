@@ -1,0 +1,102 @@
+# Latency query set v1 for the Wikipedia demo. Do not edit: numbers are only comparable
+# across runs of the same file. To change queries, add queries-wiki-v2.txt.
+photosynthesis
+volcano
+democracy
+mitochondria
+jazz
+glacier
+algorithm
+vaccine
+renaissance
+earthquake
+inflation
+antibiotic
+monsoon
+pyramid
+telescope
+chess
+evolution
+petroleum
+parliament
+tsunami
+black hole thermodynamics
+theory of general relativity
+causes of the french revolution
+how vaccines work
+history of the roman empire
+structure of dna
+industrial revolution in britain
+climate change effects
+python programming language
+human digestive system
+apollo moon landing
+great barrier reef
+silk road trade
+quantum mechanics uncertainty
+world war one trenches
+indian independence movement
+periodic table of elements
+plate tectonics theory
+ancient egyptian religion
+internet protocol suite
+olympic games history
+amazon rainforest deforestation
+shakespeare tragedies
+central bank interest rates
+electric car battery
+cold war space race
+nervous system neurons
+gothic cathedral architecture
+machine learning neural networks
+antarctic ice sheet
+buddhism four noble truths
+solar panel efficiency
+mozart symphony
+water cycle evaporation
+printing press gutenberg
+blood circulation heart
+ottoman empire decline
+coral bleaching
+prime number theorem
+united nations security council
+"treaty of versailles"
+"general relativity"
+"united states constitution"
+"magna carta"
+"big bang"
+"natural selection"
+"berlin wall"
+"speed of light"
+"greenhouse gas"
+"roman republic"
+"nobel prize in physics"
+"declaration of independence"
+"black death"
+"supply and demand"
+"periodic table"
+"cell membrane"
+"the origin of species"
+"wall street crash"
+"mount everest"
+"human rights"
+monsoon AND agriculture
+tea AND history
+jupiter AND moons
+napoleon AND russia
+insulin AND diabetes
+steam AND engine
+whales AND migration
+einstein AND photoelectric
+rome AND aqueduct
+coffee AND brazil
+virus AND pandemic
+mars AND water
+gandhi AND salt
+copper AND conductivity
+darwin AND galapagos
+iron AND steel
+opera AND italy
+glacier AND erosion
+computer AND turing
+bees AND pollination
