@@ -22,7 +22,7 @@ Download: `python -m ingest.download_beir` (BEIR zip, md5 checked) into `data/be
 | `python -m eval.run_beir` | Ranks the test queries with our engine, prints nDCG@10 and Recall@100 |
 | `python -m eval.run_baseline` | Same with Pyserini BM25; needs Java 21 and `pip install pyserini==2.5.0` (Python 3.12) |
 | `python -m eval.score RUN_FILE` | Scores a TREC run file |
-| `python -m eval.summarise` | Writes `eval/results/summary.json` from the two runs (and `latency.json` if present) |
+| `python -m eval.summarise` | Writes `eval/results/summary.json` from the two runs (latency from `latency_compare.json`, else `latency.json`, if present) |
 
 ## SciFact results (300 test queries, 5,183 documents, measured 2026-12-13)
 

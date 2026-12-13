@@ -25,7 +25,10 @@ def summarise(qrels: dict, runs_dir: Path, latency_file: Path) -> dict:
         quality.append({"engine": engine, "ndcg10": round(measured["nDCG@10"], 4),
                         "recall100": round(measured["R@100"], 4), "settings": settings})
     summary = {"quality": quality}
-    if latency_file.exists():
+    compare = latency_file.with_name("latency_compare.json")  # already in the page's format
+    if compare.exists():
+        summary["latency"] = json.loads(compare.read_text(encoding="utf-8"))
+    elif latency_file.exists():
         latency = json.loads(latency_file.read_text(encoding="utf-8"))
         # "server" is the engine's own time; "client" also counts HTTP
         source = "server" if "server" in latency else "client"
