@@ -41,3 +41,16 @@ def test_runs_the_whole_set_against_the_api(tmp_path, monkeypatch, capsys):
     assert result["query_file"] == "queries-wiki-v1.txt"
     assert result["client"]["p95_ms"] >= result["client"]["median_ms"] > 0
     assert result["server"]["median_ms"] >= 0
+
+
+def test_compare_keeps_order_and_times_every_query_after_a_warm_up():
+    seen = []
+
+    def engine(name):
+        return lambda query: [seen.append((name, query))]
+
+    rows = latency.compare([("ours", engine("ours")), ("theirs", engine("theirs"))], ["a", "b"])
+
+    assert [row["engine"] for row in rows] == ["ours", "theirs"]
+    assert all(set(row) == {"engine", "median_ms", "p95_ms"} for row in rows)
+    assert seen == [("ours", q) for q in "abab"] + [("theirs", q) for q in "abab"]
